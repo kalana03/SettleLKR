@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./venv/bin/python *)",
+      "Bash(python -c \"import fastapi,sqlalchemy,pydantic;print\\(fastapi.__version__,sqlalchemy.__version__,pydantic.VERSION\\)\")",
+      "Bash(/home/kalana/Documents/SettleLKR/backend/venv/bin/python *)"
+    ]
+  }
+}
