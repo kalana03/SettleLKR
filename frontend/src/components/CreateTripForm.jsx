@@ -1,18 +1,30 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { getMe, getUsers } from '../api'
 import './CreateTripForm.css'
 
-// Placeholder until the backend exposes a users endpoint.
-const USERS = [
-  { id: 1, name: 'Kalana' },
-  { id: 2, name: 'Nimal' },
-  { id: 3, name: 'Sanduni' },
-  { id: 4, name: 'Tharindu' },
-  { id: 5, name: 'Amaya' },
-]
-
-function CreateTripForm({ onCreate }) {
+function CreateTripForm({ onCreate, busy = false }) {
   const [name, setName] = useState('')
   const [memberIds, setMemberIds] = useState([])
+  const [users, setUsers] = useState([])
+  const [me, setMe] = useState(null)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([getMe(), getUsers()])
+      .then(([profile, allUsers]) => {
+        if (cancelled) return
+        setMe(profile)
+        // The creator joins their own trip automatically, so keep them off the list.
+        setUsers(allUsers.filter((user) => user.user_id !== profile.user_id))
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const toggleMember = (id) => {
     setMemberIds((ids) =>
@@ -20,14 +32,12 @@ function CreateTripForm({ onCreate }) {
     )
   }
 
-  const canSubmit = name.trim() !== '' && memberIds.length > 0
+  const canSubmit = name.trim() !== '' && !busy
 
   const handleSubmit = (event) => {
     event.preventDefault()
     if (!canSubmit) return
     onCreate({ name: name.trim(), memberIds })
-    setName('')
-    setMemberIds([])
   }
 
   return (
@@ -46,19 +56,20 @@ function CreateTripForm({ onCreate }) {
       </label>
 
       <fieldset className="field">
-        <legend>Members</legend>
+        <legend>Members{me ? ` (${me.name} is added automatically)` : ''}</legend>
+        {error && <p className="status error">{error}</p>}
         <div className="members">
-          {USERS.map((user) => (
+          {users.map((user) => (
             <label
-              key={user.id}
+              key={user.user_id}
               className={
-                memberIds.includes(user.id) ? 'member selected' : 'member'
+                memberIds.includes(user.user_id) ? 'member selected' : 'member'
               }
             >
               <input
                 type="checkbox"
-                checked={memberIds.includes(user.id)}
-                onChange={() => toggleMember(user.id)}
+                checked={memberIds.includes(user.user_id)}
+                onChange={() => toggleMember(user.user_id)}
               />
               {user.name}
             </label>
@@ -67,7 +78,7 @@ function CreateTripForm({ onCreate }) {
       </fieldset>
 
       <button type="submit" disabled={!canSubmit}>
-        Create trip
+        {busy ? 'Creating…' : 'Create trip'}
       </button>
     </form>
   )
